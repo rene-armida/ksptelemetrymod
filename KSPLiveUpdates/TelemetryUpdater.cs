@@ -6,6 +6,7 @@ using KerbalEngineer.Flight.Readouts.Body;
 using KerbalEngineer.Flight.Readouts.Vessel;
 using KerbalEngineer.Helpers;
 using KSP;
+using KSP.UI.Screens.Flight;
 using Steamworks;
 using System.ComponentModel;
 using System.Diagnostics;
@@ -97,6 +98,9 @@ namespace KSPLiveTelemetry
         public float TotalMass = float.NaN;
         public double TotalThrust = double.NaN;
 
+        public double BurnTime = double.NaN;
+        public double BurnMagnitude = double.NaN;
+        public double BurnStart = double.NaN;
 
         public List<PropellantSummary> Propellants = new List<PropellantSummary>();
         public List<EngineSummary> Engines = new List<EngineSummary>();
@@ -261,6 +265,11 @@ namespace KSPLiveTelemetry
                 FloatLine("velocity_obt", VelocityObt) +
                 FloatLine("velocity_srf", VelocitySrf) +
 
+                // nodes
+                FloatLine("node_burn_time", BurnTime) +
+                FloatLine("node_start", BurnStart) +
+                FloatLine("node_magnitude", BurnMagnitude) +
+
                 // propellants
                 "\"propellants\": " + GetPropellantsJSON() + ", " +
 
@@ -354,6 +363,14 @@ namespace KSPLiveTelemetry
 
         public UpdateData GetUpdateData()
         {
+            /* about integrating with KER
+             * if the flight scene is loaded and the KER windows don't show the stat (or something close to it)
+             * then KER can report 0 or similar. We pass this data along happily not knowing the difference.
+             * Clicking "edit" and adding in that "readout" causes the value to populate.
+             * A lot of KER calcs are simple; when possible, prefer to duplicate their logic to avoid
+             * this problem.
+             */
+
             if (FlightGlobals.ActiveVessel == null)
             {
                 throw new Exception(@"KSPLiveTelemetry ERROR: no FlightGlobals.ActiveVessel!");
@@ -403,6 +420,30 @@ namespace KSPLiveTelemetry
             updateData.VelocityH = FlightGlobals.ActiveVessel.horizontalSrfSpeed;
             updateData.VelocityObt = FlightGlobals.ActiveVessel.obt_speed;
             updateData.VelocitySrf = FlightGlobals.ActiveVessel.srfSpeed;
+
+            // nodes
+            // see https://github.com/jrbudda/KerbalEngineer/blob/54b8b73890b34a8342737f52e3062efc9fd21cc5/KerbalEngineer/Flight/Readouts/Orbital/ManoeuvreNode/ManoeuvreProcessor.cs#L121-L127
+            // copy info from maneuver node
+            var node = FlightGlobals.ActiveVessel.patchedConicSolver.maneuverNodes[0];
+            var deltaV = node.DeltaV;
+            updateData.BurnMagnitude = deltaV.magnitude;
+            updateData.BurnStart = node.UT;
+            // KER does its own sim, apart from the game, which later grew a counterpart
+            // KER's solution: node.GetBurnVector(FlightGlobals.ship_orbit).magnitude
+            // updateData.BurnTime = ManoeuvreProcessor.BurnTime;
+
+            // TODO: locate the KSP version of this, which exists somewhere! Bc game knows without mods.
+            // let's try KSP.UI.Screens.Flight.NavBallBurnVector
+            // according to dnSpy it has 'estimatedBurnTime' and 'startBurnTime'
+            NavBallBurnVector burnUi = UnityEngine.Object.FindObjectOfType<NavBallBurnVector>();
+            if (burnUi)
+            {
+                updateData.BurnTime = burnUi.estimatedBurnTime;
+            }
+            else
+            {
+                updateData.BurnTime = 0;
+            }
 
             // engines and propellants
             foreach(Part enginePart in FlightGlobals.ActiveVessel.GetActiveParts())

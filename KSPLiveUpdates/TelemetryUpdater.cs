@@ -389,7 +389,7 @@ namespace KSPLiveTelemetry
             {
                 updateData.BodyName = FlightGlobals.ActiveVessel.mainBody.bodyDisplayName.LocalizeRemoveGender();
             }
-
+            
             // vessel stuff
             updateData.LastStageNum = FlightGlobals.ActiveVessel.currentStage;
             updateData.DVLastStage = SimulationProcessor.LastStage.deltaV;
@@ -403,11 +403,22 @@ namespace KSPLiveTelemetry
             updateData.TotalThrust = SimulationProcessor.LastStage.actualThrust;
             updateData.Acceleration = SimulationProcessor.LastStage.totalMass > 0 ? SimulationProcessor.LastStage.actualThrust / SimulationProcessor.LastStage.totalMass : 0;
 
+            // attitude stats - see AttitudeProcessor
+            // originally 'GetSurfaceRotation'
+            // https://github.com/jrbudda/KerbalEngineer/blob/54b8b73890b34a8342737f52e3062efc9fd21cc5/KerbalEngineer/Flight/Readouts/Vessel/AttitudeProcessor.cs#L165
+            var centreOfMass = FlightGlobals.ActiveVessel.CoMD;
+            var up = (centreOfMass - FlightGlobals.ActiveVessel.mainBody.position).normalized;
+            var north = Vector3.ProjectOnPlane((FlightGlobals.ActiveVessel.mainBody.position + FlightGlobals.ActiveVessel.mainBody.transform.up * (float)FlightGlobals.ActiveVessel.mainBody.Radius) - centreOfMass, up).normalized;
+            var surfaceRotation = Quaternion.Inverse(Quaternion.Euler(90.0f, 0.0f, 0.0f) * Quaternion.Inverse(FlightGlobals.ActiveVessel.transform.rotation) * Quaternion.LookRotation(north, up));
 
-            // attitude stats - see AttitudeProcessor https://github.com/jrbudda/KerbalEngineer/blob/master/KerbalEngineer/Flight/Readouts/Vessel/AttitudeProcessor.cs
-            updateData.Pitch = AttitudeProcessor.Pitch;
-            updateData.Roll = AttitudeProcessor.Roll;
-            updateData.Heading = AttitudeProcessor.Heading;
+            // see https://github.com/jrbudda/KerbalEngineer/blob/54b8b73890b34a8342737f52e3062efc9fd21cc5/KerbalEngineer/Flight/Readouts/Vessel/AttitudeProcessor.cs#L119
+            updateData.Pitch = surfaceRotation.eulerAngles.x > 180.0f
+                ? 360.0f - surfaceRotation.eulerAngles.x
+                : -surfaceRotation.eulerAngles.x;
+            updateData.Roll = surfaceRotation.eulerAngles.z > 180.0f
+                ? 360.0f - surfaceRotation.eulerAngles.z
+                : -surfaceRotation.eulerAngles.z;
+            updateData.Heading = surfaceRotation.eulerAngles.y;
             //updateData.AoA = AttitudeProcessor.AttackAngle;
             //updateData.SideSlip = AttitudeProcessor.SideslipAngle;
 

@@ -436,27 +436,30 @@ namespace KSPLiveTelemetry
             // nodes
             // see https://github.com/jrbudda/KerbalEngineer/blob/54b8b73890b34a8342737f52e3062efc9fd21cc5/KerbalEngineer/Flight/Readouts/Orbital/ManoeuvreNode/ManoeuvreProcessor.cs#L121-L127
             // copy info from maneuver node
-            var node = vessel.patchedConicSolver.maneuverNodes[0];
-            var deltaV = node.DeltaV;
-            updateData.BurnMagnitude = deltaV.magnitude;
-            updateData.BurnStart = node.UT;
-            // KER does its own sim, apart from the game, which later grew a counterpart
-            // KER's solution: node.GetBurnVector(FlightGlobals.ship_orbit).magnitude
-            // updateData.BurnTime = ManoeuvreProcessor.BurnTime;
-
-            // TODO: locate the KSP version of this, which exists somewhere! Bc game knows without mods.
-            // let's try KSP.UI.Screens.Flight.NavBallBurnVector
-            // according to dnSpy it has 'estimatedBurnTime' and 'startBurnTime'
-            NavBallBurnVector burnUi = UnityEngine.Object.FindObjectOfType<NavBallBurnVector>();
-            if (burnUi)
+            if( vessel.patchedConicSolver.maneuverNodes.Count > 0 )
             {
-                updateData.BurnTime = burnUi.estimatedBurnTime;
-            }
-            else
-            {
-                updateData.BurnTime = 0;
-            }
+                var node = vessel.patchedConicSolver.maneuverNodes[0];
+                var deltaV = node.DeltaV;
+                updateData.BurnMagnitude = deltaV.magnitude;
+                updateData.BurnStart = node.UT;
+                // KER does its own sim, apart from the game, which later grew a counterpart
+                // KER's solution: node.GetBurnVector(FlightGlobals.ship_orbit).magnitude
+                // updateData.BurnTime = ManoeuvreProcessor.BurnTime;
 
+                // TODO: locate the KSP version of this, which exists somewhere! Bc game knows without mods.
+                // let's try KSP.UI.Screens.Flight.NavBallBurnVector
+                // according to dnSpy it has 'estimatedBurnTime' and 'startBurnTime'
+                NavBallBurnVector burnUi = UnityEngine.Object.FindObjectOfType<NavBallBurnVector>();
+                if (burnUi)
+                {
+                    updateData.BurnTime = burnUi.estimatedBurnTime;
+                }
+                else
+                {
+                    updateData.BurnTime = 0;
+                }
+            }
+            
             // engines and propellants
             foreach(Part enginePart in vessel.GetActiveParts())
             {

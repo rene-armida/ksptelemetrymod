@@ -375,29 +375,30 @@ namespace KSPLiveTelemetry
             {
                 throw new Exception(@"KSPLiveTelemetry ERROR: no FlightGlobals.ActiveVessel!");
             }
+            var vessel = FlightGlobals.ActiveVessel;
 
             var updateData = new UpdateData();
             // game scene and paused/not
             updateData.Scene = HighLogic.LoadedScene.ToString();
             updateData.Paused = (Time.timeScale == 0);
 
-            if (FlightGlobals.ActiveVessel.mainBody == null)
+            if (vessel.mainBody == null)
             {
                 updateData.BodyName = "N/A";
             }
             else
             {
-                updateData.BodyName = FlightGlobals.ActiveVessel.mainBody.bodyDisplayName.LocalizeRemoveGender();
+                updateData.BodyName = vessel.mainBody.bodyDisplayName.LocalizeRemoveGender();
             }
             
             // vessel stuff
-            updateData.LastStageNum = FlightGlobals.ActiveVessel.currentStage;
+            updateData.LastStageNum = vessel.currentStage;
             updateData.DVLastStage = SimulationProcessor.LastStage.deltaV;
-            updateData.Situation = FlightGlobals.ActiveVessel.situation;
-            updateData.StaticPressure = FlightGlobals.ActiveVessel.staticPressurekPa;
-            updateData.VesselName = FlightGlobals.ActiveVessel.vesselName;
-            updateData.VesselId = FlightGlobals.ActiveVessel.id;
-            updateData.TotalMass = FlightGlobals.ActiveVessel.GetTotalMass();
+            updateData.Situation = vessel.situation;
+            updateData.StaticPressure = vessel.staticPressurekPa;
+            updateData.VesselName = vessel.vesselName;
+            updateData.VesselId = vessel.id;
+            updateData.TotalMass = vessel.GetTotalMass();
             // see https://github.com/jrbudda/KerbalEngineer/blob/master/KerbalEngineer/Flight/Readouts/Vessel/Acceleration.cs
             // this can be different than sum of engine's thrusts, because of vectors
             updateData.TotalThrust = SimulationProcessor.LastStage.actualThrust;
@@ -406,10 +407,10 @@ namespace KSPLiveTelemetry
             // attitude stats - see AttitudeProcessor
             // originally 'GetSurfaceRotation'
             // https://github.com/jrbudda/KerbalEngineer/blob/54b8b73890b34a8342737f52e3062efc9fd21cc5/KerbalEngineer/Flight/Readouts/Vessel/AttitudeProcessor.cs#L165
-            var centreOfMass = FlightGlobals.ActiveVessel.CoMD;
-            var up = (centreOfMass - FlightGlobals.ActiveVessel.mainBody.position).normalized;
-            var north = Vector3.ProjectOnPlane((FlightGlobals.ActiveVessel.mainBody.position + FlightGlobals.ActiveVessel.mainBody.transform.up * (float)FlightGlobals.ActiveVessel.mainBody.Radius) - centreOfMass, up).normalized;
-            var surfaceRotation = Quaternion.Inverse(Quaternion.Euler(90.0f, 0.0f, 0.0f) * Quaternion.Inverse(FlightGlobals.ActiveVessel.transform.rotation) * Quaternion.LookRotation(north, up));
+            var centreOfMass = vessel.CoMD;
+            var up = (centreOfMass - vessel.mainBody.position).normalized;
+            var north = Vector3.ProjectOnPlane((vessel.mainBody.position + vessel.mainBody.transform.up * (float)vessel.mainBody.Radius) - centreOfMass, up).normalized;
+            var surfaceRotation = Quaternion.Inverse(Quaternion.Euler(90.0f, 0.0f, 0.0f) * Quaternion.Inverse(vessel.transform.rotation) * Quaternion.LookRotation(north, up));
 
             // see https://github.com/jrbudda/KerbalEngineer/blob/54b8b73890b34a8342737f52e3062efc9fd21cc5/KerbalEngineer/Flight/Readouts/Vessel/AttitudeProcessor.cs#L119
             updateData.Pitch = surfaceRotation.eulerAngles.x > 180.0f
@@ -423,19 +424,19 @@ namespace KSPLiveTelemetry
             //updateData.SideSlip = AttitudeProcessor.SideslipAngle;
 
             // altitude stats
-            updateData.AltitudeSeaLevel = FlightGlobals.ActiveVessel.altitude;
-            updateData.AltitudeTerrain = FlightGlobals.ActiveVessel.heightFromTerrain;
+            updateData.AltitudeSeaLevel = vessel.altitude;
+            updateData.AltitudeTerrain = vessel.heightFromTerrain;
 
             // velocities
-            updateData.VelocityV = FlightGlobals.ActiveVessel.verticalSpeed;
-            updateData.VelocityH = FlightGlobals.ActiveVessel.horizontalSrfSpeed;
-            updateData.VelocityObt = FlightGlobals.ActiveVessel.obt_speed;
-            updateData.VelocitySrf = FlightGlobals.ActiveVessel.srfSpeed;
+            updateData.VelocityV = vessel.verticalSpeed;
+            updateData.VelocityH = vessel.horizontalSrfSpeed;
+            updateData.VelocityObt = vessel.obt_speed;
+            updateData.VelocitySrf = vessel.srfSpeed;
 
             // nodes
             // see https://github.com/jrbudda/KerbalEngineer/blob/54b8b73890b34a8342737f52e3062efc9fd21cc5/KerbalEngineer/Flight/Readouts/Orbital/ManoeuvreNode/ManoeuvreProcessor.cs#L121-L127
             // copy info from maneuver node
-            var node = FlightGlobals.ActiveVessel.patchedConicSolver.maneuverNodes[0];
+            var node = vessel.patchedConicSolver.maneuverNodes[0];
             var deltaV = node.DeltaV;
             updateData.BurnMagnitude = deltaV.magnitude;
             updateData.BurnStart = node.UT;
@@ -457,7 +458,7 @@ namespace KSPLiveTelemetry
             }
 
             // engines and propellants
-            foreach(Part enginePart in FlightGlobals.ActiveVessel.GetActiveParts())
+            foreach(Part enginePart in vessel.GetActiveParts())
             {
                 ModuleEngines? engineModule = null;
                 foreach (PartModule genericModule in enginePart.Modules)

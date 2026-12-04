@@ -26,13 +26,13 @@ namespace KSPLiveTelemetry
         {
             for (int i = 0; i < 6; i++)
             {
-                EngineSummary engine = new EngineSummary("Bobcat", 273.54, 309.84);
+                EngineSummary engine = new EngineSummary("bobcat", "Bobcat", 273.54, 309.84);
                 engine.PropellantNames = ["LiquidFuel", "Oxidizer"];
                 ud.Engines.Add(engine);
             }
             for (int i = 0; i < 4; i++)
             {
-                EngineSummary engine = new EngineSummary("Thumper", 1104, 245.5);
+                EngineSummary engine = new EngineSummary("thumper", "Thumper", 1104, 245.5);
                 engine.PropellantNames = ["SolidFuel"];
                 ud.Engines.Add(engine);
             }
@@ -49,7 +49,7 @@ namespace KSPLiveTelemetry
 
         internal static void Add1Thumper(UpdateData ud)
         {
-            EngineSummary engine = new EngineSummary("Thumper", 1104, 245.5);
+            EngineSummary engine = new EngineSummary("thumper", "Thumper", 1104, 245.5);
             engine.PropellantNames = ["SolidFuel"];
             ud.Engines.Add(engine);
 

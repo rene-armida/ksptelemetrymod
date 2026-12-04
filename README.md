@@ -10,4 +10,10 @@ KSP for the backend to use. See https://github.com/jrbudda/KerbalEngineer
 # test plan
 
 1. on launchpad
-1. in orbit with a maneuver node ahead
+1. launch: observe propellants, engines, thrust, attitude, etc.
+1. in orbit with a maneuver node ahead - observe maneuver node data
+1. single-stage craft in orbit
+1. multiple stage craft launch from pad
+1. freighter-style craft with engines and propellant as payload
+1. unladen freighter-style craft with too many engines, some of them turned off
+

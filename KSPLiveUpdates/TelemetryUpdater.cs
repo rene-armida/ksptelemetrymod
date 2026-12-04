@@ -37,33 +37,47 @@ namespace KSPLiveTelemetry
 
     internal class EngineSummary
     {
+        // user-readable name
         public string Name;
+        // a short string identifier used by the game
+        public string ID;
         public double Thrust;
         public double Isp;
+        public int Qty;
+        public int QtyActive;
+        public int StartStage;
 
-        public EngineSummary(string name, double thrust, double isp)
+
+        // TODO: restore startStage? is that useful?
+        public EngineSummary(string id, string name, double thrust, double isp)
         {
             Name = name;
+            ID = id;
             Thrust = thrust;
             Isp = isp;
+            //StartStage = startStage;
+            Qty = 1;
+            // we can't assume the existence in "enginesActiveInStage" means the engine is ... active
+            // see IsActive
+            QtyActive = 0;
         }
         public List<string> PropellantNames = new List<string>();
     }
 
     internal class PropellantSummary
     {
-        // name of this resource, e.g. "LiquidFuel"
+        // short name of this resource, e.g. "LiquidFuel"
         public string Name;
-        // aggregate mass across all tanks
+        // aggregate mass across all tanks, in tons
         public double Mass;
-        // 0-1 how much is left?
-        public double Remain;
+        // maximum possible mass across all tanks, in tons
+        public double Capacity;
 
-        public PropellantSummary(string name, double mass, double remain)
+        public PropellantSummary(string name, double mass, double capacity)
         {
             Name = name;
             Mass = mass;
-            Remain = remain;
+            Capacity = capacity;
         }
     }
 
@@ -187,7 +201,7 @@ namespace KSPLiveTelemetry
                     retval += "{" +
                         StringLine("name", propellant.Name) +
                         FloatLine("mass", propellant.Mass) +
-                        FloatLine("remain", propellant.Remain, true) +
+                        FloatLine("capacity", propellant.Capacity, true) +
                         "}, ";
                 }
                 // remove final comma
@@ -206,8 +220,11 @@ namespace KSPLiveTelemetry
                 {
                     retval += "{" +
                         StringLine("name", engine.Name) +
-                        FloatLine("thrust", engine.Thrust) +
-                        FloatLine("isp", engine.Isp) +
+                        FloatLine("thrust", engine.Thrust) + // TODO: hide when engine is inactive; KSP reports theoretical max
+                        FloatLine("isp", engine.Isp) + // TODO: hide when engine is inactive; KSP reports theoretical max
+                        IntLine("qty", engine.Qty) + 
+                        IntLine("qtyActive", engine.QtyActive) +
+                        //IntLine("startStage", engine.StartStage) +
                         "\"propellants\": [";
 
                     foreach (String propellantName in engine.PropellantNames)
@@ -361,6 +378,175 @@ namespace KSPLiveTelemetry
             return propellantSummary;
         }
 
+        private bool IsActive(DeltaVEngineInfo dvEngineInfo)
+        {
+            foreach (var modEng in dvEngineInfo.partInfo.engines)
+            {
+
+
+                // ModuleEngines probably contains extra elements for multi-modal engines
+                if (modEng.EngineIgnited && modEng.currentThrottle > 0 && modEng.isOperational )
+                {
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        private void DebugDump(DeltaVEngineInfo dvEngineInfo)
+        {
+            // TODO: look into part.fields (basefieldslist)?
+
+            UnityEngine.Debug.Log("kspliveupdates: +++ flightId: " + dvEngineInfo.partInfo.part.flightID);
+            UnityEngine.Debug.Log("kspliveupdates:     craftId: " + dvEngineInfo.partInfo.part.craftID);
+            UnityEngine.Debug.Log("kspliveupdates:     name: " + dvEngineInfo.partInfo.part.name);
+            UnityEngine.Debug.Log("kspliveupdates:     deprived: " + dvEngineInfo.deprived);
+            foreach (var modEng in dvEngineInfo.partInfo.engines)
+            {
+                UnityEngine.Debug.Log("kspliveupdates:     modEng +++ engineID: " + modEng.engineID);
+                UnityEngine.Debug.Log("kspliveupdates:     modEng     EngineIgnited: " + modEng.EngineIgnited);
+                UnityEngine.Debug.Log("kspliveupdates:     modEng     currentThrottle: " + modEng.currentThrottle);
+                UnityEngine.Debug.Log("kspliveupdates:     modEng     isOperational: " + modEng.isOperational);
+                UnityEngine.Debug.Log("kspliveupdates:     modEng     isEnabled: " + modEng.isEnabled);
+            }
+        }
+
+        /* moved to a separate method to allow for early exits in case of errors */
+        private void populateUpdateDataEngines(UpdateData updateData)
+        {
+            var vessel = FlightGlobals.ActiveVessel;
+            // simulation processor from KER
+            // TODO: replace with stats from native game
+            // promising candidates: DeltaVEngineStageSet.get_OperatingStageInfo, get_WorkingStageInfo, DeltaVGlobals.DeltaVAppValues
+            //if (DeltaVGlobals.ready)
+            //{
+            //    foreach(var infoLine in DeltaVGlobals.DeltaVAppValues.infoLines)
+            //    {
+            //        UnityEngine.Debug.Log("kspliveupdates deltav infoline name " + infoLine.name 
+            //            + " infovalue " + infoLine.infoValue + " displayAppName " + infoLine.displayAppName
+            //            + " displayStageName " + infoLine.displayStageName + "  toString " + infoLine.ToString());
+            //    }
+            //}
+            if (!vessel.VesselDeltaV.IsReady)
+            {
+                UnityEngine.Debug.Log("kspliveupdates VesselDeltaV.IsReady was false, skipping");
+                return;
+            }
+            //UnityEngine.Debug.Log("kspliveupdates Vessel.VesselDeltaV.TotalDeltaVActual " + vessel.VesselDeltaV.TotalDeltaVActual);
+
+            DeltaVStageInfo stageInfo;
+            try
+            {
+                // stages are reverse ordered, e.g. vessel.currentStage is always N or N-1,
+                // but that same stage here has index 0
+                stageInfo = vessel.VesselDeltaV.OperatingStageInfo[0];
+            }
+            catch (Exception)
+            {
+                UnityEngine.Debug.Log("kspliveupdates could not get current stageInfo");
+                return;
+            }
+
+            updateData.DVLastStage = stageInfo.deltaVActual;
+            updateData.TotalThrust = stageInfo.thrustActual;
+
+#if DEBUG
+            UnityEngine.Debug.Log("kspliveupdates: stageInfo.enginesActiveInStage Count " + stageInfo.enginesActiveInStage.Count);
+#endif 
+            // these all seem to not provide useful alternatives:
+            // stageInfo.enginesInStage.Count
+            // stageInfo.PartsActiveInStage()
+            // stageInfo.parts.Count
+
+            // enginesActiveInStage groups together all types
+            // we need to group occurrences
+            foreach (var engineInfo in stageInfo.enginesActiveInStage)
+            {
+                // an EngineInfo is a group of engines of the same type
+                // we need to do some groveling in sub-groups to determine quantities
+
+                // implementation note:
+                // this is a really poor substitute for listcomp / filter / map-reduce
+                // but im not gonna learn how that works in C#
+
+#if DEBUG
+                DebugDump(engineInfo);
+#endif
+
+                var part = engineInfo.partInfo.part;
+                bool found = false;
+                foreach(var iESum in updateData.Engines)
+                {
+                    if (iESum.ID == part.name)
+                    {
+                        // we have already added this engine; just increment quantity
+                        iESum.Qty += 1;
+                        if( IsActive(engineInfo))
+                        {
+                            iESum.QtyActive += 1;
+                        }
+                        // quantities incremented, nothing more to do
+                        found = true;
+                        break;
+                    }
+                }
+                if(found)
+                {
+                    // done with this engineInfo; move to next enginesActiveInStage
+                    continue;
+                }
+
+                // we haven't yet added an EngineSummary, create a new one
+                var eSum = new EngineSummary(
+                    part.name,
+                    part.partInfo.title.Replace("\"", "\\\""), // name, escaped
+                    engineInfo.thrustActual, // stageInfo.vectoredThrustActual is for the entire stage
+                    engineInfo.ispActual);
+                if( IsActive(engineInfo))
+                {
+                    // KSP includes engines that aren't firing into "enginesActiveInStage" sometimes
+                    eSum.QtyActive += 1;
+                }
+                foreach (var prop in engineInfo.propellantInfo)
+                {
+                    // add propellantName to the EngineSummary
+                    eSum.PropellantNames.Add(prop.propellant.name);
+
+                    // try to add Propellant info to the global PropellantSummary
+                    // first, see if we've already added it
+                    bool foundPropSum = false;
+                    foreach (PropellantSummary iPropSum in updateData.Propellants)
+                    {
+                        if (prop.propellant.name == iPropSum.Name)
+                        {
+                            foundPropSum = true;
+                            break;
+                        }
+                    }
+
+                    if (foundPropSum)
+                    {
+                        // we've already recorded this propellant in the global list
+                        continue;
+                    }
+
+                    // finally, add the PropellantSummary
+                    //updateData.Propellants.Add(MakePropellantSummary(propellant.id)); // TODO remove this method
+                    PartResourceDefinition resDef = PartResourceLibrary.Instance.GetDefinition(prop.propellant.id);
+                    var propAvailMass = prop.amountAvailable * resDef.density;
+                    var propCapacityMass = prop.propellant.totalResourceCapacity * resDef.density;
+                    var propellantSummary = new PropellantSummary(
+                        prop.propellant.name,
+                        propAvailMass,
+                        propCapacityMass);
+                    updateData.Propellants.Add(propellantSummary);
+
+                }
+                updateData.Engines.Add(eSum);
+                
+            }
+        }
+
         public UpdateData GetUpdateData()
         {
             /* about integrating with KER
@@ -393,16 +579,18 @@ namespace KSPLiveTelemetry
             
             // vessel stuff
             updateData.LastStageNum = vessel.currentStage;
-            updateData.DVLastStage = SimulationProcessor.LastStage.deltaV;
             updateData.Situation = vessel.situation;
             updateData.StaticPressure = vessel.staticPressurekPa;
             updateData.VesselName = vessel.vesselName;
             updateData.VesselId = vessel.id;
             updateData.TotalMass = vessel.GetTotalMass();
+
+
             // see https://github.com/jrbudda/KerbalEngineer/blob/master/KerbalEngineer/Flight/Readouts/Vessel/Acceleration.cs
             // this can be different than sum of engine's thrusts, because of vectors
-            updateData.TotalThrust = SimulationProcessor.LastStage.actualThrust;
             updateData.Acceleration = SimulationProcessor.LastStage.totalMass > 0 ? SimulationProcessor.LastStage.actualThrust / SimulationProcessor.LastStage.totalMass : 0;
+            updateData.DVLastStage = SimulationProcessor.LastStage.deltaV;
+            updateData.TotalThrust = SimulationProcessor.LastStage.actualThrust;
 
             // attitude stats - see AttitudeProcessor
             // originally 'GetSurfaceRotation'
@@ -459,58 +647,10 @@ namespace KSPLiveTelemetry
                     updateData.BurnTime = 0;
                 }
             }
+
+            // delta v, stage info, engines and propellants
+            this.populateUpdateDataEngines(updateData);
             
-            // engines and propellants
-            foreach(Part enginePart in vessel.GetActiveParts())
-            {
-                ModuleEngines? engineModule = null;
-                foreach (PartModule genericModule in enginePart.Modules)
-                {
-                    if (typeof(ModuleEngines).IsInstanceOfType(genericModule)) {
-                        engineModule = (ModuleEngines)genericModule;
-                        break;
-                    }
-                }
-                if (engineModule == null)
-                {
-                    // couldn't find an ModuleEngines attached to the part; 
-                    // skip this part, must be something else
-                    continue;
-                }
-
-                EngineSummary engineSummary = new EngineSummary(
-                    enginePart.partInfo.title.Replace("\"", "\\\""),
-                    // there are a lot of thrust and isp fields
-                    // i've verified that these increase with altitude and decreased pressure, so that seems good
-                    engineModule.finalThrust,
-                    engineModule.realIsp);                
-
-                foreach(Propellant propellant in engineModule.propellants)
-                {
-                    // add this propellant's name to the EngineSummary
-                    engineSummary.PropellantNames.Add(propellant.name);
-
-                    bool foundPropSum = false;
-                    foreach(PropellantSummary iPropSum in updateData.Propellants)
-                    {
-                        if(propellant.name == iPropSum.Name)
-                        {
-                            foundPropSum = true;
-                            break;
-                        }
-                    }
-
-                    if(foundPropSum)
-                    {
-                        // we've already recorded this propellant in the global list
-                        continue;
-                    }
-
-                    updateData.Propellants.Add(MakePropellantSummary(propellant.id));
-                }
-                updateData.Engines.Add(engineSummary);
-            }
-
             return updateData;
         }
 

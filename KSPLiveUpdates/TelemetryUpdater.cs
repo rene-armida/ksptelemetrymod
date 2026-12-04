@@ -576,7 +576,17 @@ namespace KSPLiveTelemetry
             {
                 updateData.BodyName = vessel.mainBody.bodyDisplayName.LocalizeRemoveGender();
             }
-            
+
+#if DEBUG
+            // command part names
+            foreach(var part in vessel.FindPartModulesImplementing<ModuleCommand>())
+            {
+                UnityEngine.Debug.Log("kspliveupdates cmdpart +++ ActiveControlPointName " + part.ActiveControlPointName);
+                UnityEngine.Debug.Log("kspliveupdates             defaultControlPointDisplayName " + part.defaultControlPointDisplayName);
+                UnityEngine.Debug.Log("kspliveupdates             moduleName " + part.moduleName);
+            }
+#endif
+
             // vessel stuff
             updateData.LastStageNum = vessel.currentStage;
             updateData.Situation = vessel.situation;

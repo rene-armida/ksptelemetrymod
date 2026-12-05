@@ -112,9 +112,12 @@ namespace KSPLiveTelemetry
         public float TotalMass = float.NaN;
         public double TotalThrust = double.NaN;
 
-        public double BurnTime = double.NaN;
+        // as calculated by the KSP sim, how long will it take the current stage to execute the burn
+        public double BurnDuration = double.NaN;
+        // vector magnitude; how much dv for the burn
         public double BurnMagnitude = double.NaN;
-        public double BurnStart = double.NaN;
+        // time of the node, usually the midpoint of the burn
+        public double NodeTime = double.NaN;
 
         public List<PropellantSummary> Propellants = new List<PropellantSummary>();
         public List<EngineSummary> Engines = new List<EngineSummary>();
@@ -283,8 +286,8 @@ namespace KSPLiveTelemetry
                 FloatLine("velocity_srf", VelocitySrf) +
 
                 // nodes
-                FloatLine("node_burn_time", BurnTime) +
-                FloatLine("node_start", BurnStart) +
+                FloatLine("node_duration", BurnDuration) +
+                FloatLine("node_time", NodeTime) +
                 FloatLine("node_magnitude", BurnMagnitude) +
 
                 // propellants
@@ -639,7 +642,7 @@ namespace KSPLiveTelemetry
                 var node = vessel.patchedConicSolver.maneuverNodes[0];
                 var deltaV = node.DeltaV;
                 updateData.BurnMagnitude = deltaV.magnitude;
-                updateData.BurnStart = node.UT;
+                updateData.NodeTime = node.UT;
                 // KER does its own sim, apart from the game, which later grew a counterpart
                 // KER's solution: node.GetBurnVector(FlightGlobals.ship_orbit).magnitude
                 // updateData.BurnTime = ManoeuvreProcessor.BurnTime;
@@ -650,11 +653,11 @@ namespace KSPLiveTelemetry
                 NavBallBurnVector burnUi = UnityEngine.Object.FindObjectOfType<NavBallBurnVector>();
                 if (burnUi)
                 {
-                    updateData.BurnTime = burnUi.estimatedBurnTime;
+                    updateData.BurnDuration = burnUi.estimatedBurnTime;
                 }
                 else
                 {
-                    updateData.BurnTime = 0;
+                    updateData.BurnDuration = 0;
                 }
             }
 
